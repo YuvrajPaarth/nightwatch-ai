@@ -1,0 +1,4 @@
+2026-12-09T21:42:12Z ERROR checkout-api request_id=5c912 payment-confirmation failed
+2026-12-09T21:42:12Z ERROR checkout-api database connection timeout after 3000ms
+2026-12-09T21:42:13Z WARN  checkout-api postgres pool active=50 idle=0 waiting=18
+2026-12-09T21:42:15Z ERROR checkout-api HTTP 500 POST /checkout
