@@ -59,3 +59,14 @@ footer { text-align: center; padding: 28px; border-top: 1px solid var(--line); c
 @media (max-width: 760px) { .app-shell { width: min(100% - 28px, 1180px); }.topbar, .hero, .workspace, .briefing-grid { grid-template-columns: 1fr; display: grid; }.hero { padding-top: 42px; }.status-row { justify-content: flex-start; }.agent-grid, .incident-timeline { grid-template-columns: 1fr 1fr; }.panel, .command-card { padding: 20px; } }
 @media (max-width: 430px) { .topbar { gap: 16px; align-items: flex-start; }.agent-grid { grid-template-columns: 1fr; } h1 { font-size: 2.7rem; } }
 .secondary-button { text-decoration: none; display: inline-block; font-size: inherit; }
+
+.ai-block { margin-top: 18px; border: 1px solid #2a4260; background: rgba(7, 16, 30, .45); padding: 14px; }
+.ai-help { color: var(--muted); font-size: .72rem; line-height: 1.5; margin: 6px 0 10px; }
+.ai-row { display: flex; gap: 8px; }
+.ai-row input { flex: 1; min-width: 0; background: #0a1626; border: 1px solid #35516e; color: var(--ink); padding: 10px; font: .78rem "DM Mono", ui-monospace, Menlo, monospace; }
+.ai-row .secondary-button { margin-top: 0; }
+#ai-model { width: 100%; margin-top: 8px; background: #0a1626; border: 1px solid #35516e; color: var(--ink); padding: 9px; font: .76rem "DM Mono", ui-monospace, Menlo, monospace; }
+.ai-consent { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; color: #c9def5; font-size: .76rem; line-height: 1.45; }
+.ai-consent input { margin-top: 3px; }
+.ai-card { max-width: 1180px; margin: 24px auto 0; padding: 0 24px; }
+.ai-card pre { white-space: pre-wrap; background: #0a1626; border: 1px solid #2a4260; padding: 16px; color: #dbe8fa; font: .8rem/1.6 Manrope, system-ui, sans-serif; }

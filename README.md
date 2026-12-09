@@ -1,6 +1,8 @@
 # NightWatch AI
 
-NightWatch is a local-first incident-triage prototype. It runs entirely in the browser. There is no backend, database, cloud account, API key or external AI model. Uploaded files are read in browser memory and are never sent anywhere.
+NightWatch is a local-first incident-triage prototype. It runs in the browser with no backend, database or cloud account. By default nothing leaves your browser. Uploaded files are read in browser memory only.
+
+Optional: you can turn on Google Gemini assistance with your own API key (see below). Only then are the log and short evidence excerpts sent to Google.
 
 ## What it does
 
@@ -14,6 +16,16 @@ NightWatch is a local-first incident-triage prototype. It runs entirely in the b
 8. Saves analyses in the browser's `localStorage` only.
 
 NightWatch never changes infrastructure. Every next step needs human approval.
+
+## Optional Gemini AI (bring your own key)
+
+1. Create a key at https://aistudio.google.com.
+2. Paste it in the "AI assistance" box and click Connect. The app asks Google which Gemini models the key can use.
+3. Tick the consent box. On the next analysis, NightWatch sends the log (first 4,000 characters) and the matched evidence excerpts to Google and shows the reply as "AI-assisted summary".
+
+The key is kept in `sessionStorage` for the tab and sent only to `generativelanguage.googleapis.com`. It is never in the source code, and no key is built into the hosted site. The AI summary can be wrong, so verify it. The local analysis still runs and works without a key. If the AI call fails, the local result is unaffected.
+
+Status: the Gemini request flow was tested against a mock server. Test it with a real key before presenting it as working.
 
 ## Sample data
 
@@ -33,4 +45,4 @@ Then open http://localhost:4173.
 
 ## Not implemented
 
-No AWS, S3, Bedrock, live log ingestion or external model. Do not claim any of these unless they are built and tested.
+No AWS, S3, Bedrock or live log ingestion. The only external service is the optional, user-keyed Gemini call. Do not claim anything else unless it is built and tested.
