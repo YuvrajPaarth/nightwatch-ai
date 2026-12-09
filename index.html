@@ -37,6 +37,15 @@
 2026-12-09T21:42:12Z ERROR checkout-api database connection timeout after 3000ms
 2026-12-09T21:42:13Z WARN  checkout-api postgres pool active=50 idle=0 waiting=18
 2026-12-09T21:42:15Z ERROR checkout-api HTTP 500 POST /checkout</textarea>
+          <div class="upload-block">
+            <div class="upload-heading"><span>Local evidence</span><span id="upload-status">No files loaded</span></div>
+            <label class="upload-zone" id="upload-zone" for="evidence-input">
+              <input id="evidence-input" type="file" accept=".txt,.log,.md,.json,.csv,text/plain,application/json,text/csv" multiple />
+              <strong>Drop logs, runbooks, incidents, or deployment files here</strong>
+              <span>or choose text, log, markdown, JSON, or CSV files · files never leave this browser</span>
+            </label>
+            <div class="upload-list" id="upload-list" aria-live="polite"></div>
+          </div>
           <button id="analyze-button" class="primary-button" type="button">Analyze incident <span>↗</span></button>
         </div>
 
