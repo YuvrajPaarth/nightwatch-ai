@@ -1,8 +1,10 @@
 let activeResult = null;
 let uploadedDocuments = [];
+let skippedFiles = 0;
 let shareUpdate = "";
 let aiSummary = "";
 let aiModel = "";
+let aiCandidates = [];
 
 const evidenceLibrary = [
   {
@@ -73,15 +75,16 @@ function bestExcerpt(content, terms) {
     .sort((a, b) => b.score - a.score)[0].line.slice(0, 260);
 }
 
-function searchEvidence(log, limit = 3) {
+function searchEvidence(log, limit = 4) {
   const logTerms = keywordsFrom(log);
-  return [...evidenceLibrary, ...uploadedDocuments]
+  const candidates = uploadedDocuments.filter((item) => !item.isLog && item.content.trim() !== log.trim());
+  return [...candidates, ...evidenceLibrary]
     .map((item) => {
       const score = (item.keywords || []).filter((word) => logTerms.includes(word)).length;
-      return { ...item, score, detail: bestExcerpt(item.content, logTerms) };
+      return { ...item, score, rank: score + (item.fileName ? 1000 : 0), detail: bestExcerpt(item.content, logTerms) };
     })
     .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.rank - a.rank)
     .slice(0, limit);
 }
 
@@ -211,7 +214,8 @@ function escapeHtml(value) {
 function renderUploadedFiles() {
   const list = document.querySelector("#upload-list");
   const status = document.querySelector("#upload-status");
-  status.textContent = uploadedDocuments.length ? `${uploadedDocuments.length} local file${uploadedDocuments.length === 1 ? "" : "s"} ready` : "No files loaded";
+  const ready = uploadedDocuments.length ? `${uploadedDocuments.length} file${uploadedDocuments.length === 1 ? "" : "s"} ready · click Analyze` : "No files loaded";
+  status.textContent = skippedFiles ? `${ready} · ${skippedFiles} skipped (type or >1 MB)` : ready;
   list.innerHTML = uploadedDocuments.map((document, index) => `<span class="file-chip">${escapeHtml(document.fileName)}<button type="button" aria-label="Remove ${escapeHtml(document.fileName)}" data-file-index="${index}">×</button></span>`).join("");
 }
 
@@ -220,6 +224,7 @@ async function addUploadedFiles(fileList) {
   const allowed = /\.(txt|log|md|json|csv)$/i;
   const accepted = files.filter((file) => allowed.test(file.name) && file.size <= 1024 * 1024);
   const ignored = files.length - accepted.length;
+  skippedFiles = ignored;
   const documents = await Promise.all(accepted.map(async (file) => {
     const content = await file.text();
     return {
@@ -233,7 +238,7 @@ async function addUploadedFiles(fileList) {
   }));
   uploadedDocuments = [...documents, ...uploadedDocuments].slice(0, 12);
   const logFile = documents.find((document) => /\.log$/i.test(document.fileName) || /^\S*\d{4}-\d{2}-\d{2}.*\b(ERROR|WARN|FATAL)\b/m.test(document.content));
-  if (logFile) document.querySelector("#log-input").value = logFile.content.slice(0, 12000);
+  if (logFile) { logFile.isLog = true; document.querySelector("#log-input").value = logFile.content.slice(0, 12000); }
   renderUploadedFiles();
   if (ignored) document.querySelector("#flow-message").textContent = "Only text, log, markdown, JSON, and CSV files up to 1 MB were loaded.";
 }
@@ -285,7 +290,8 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
     }
     activeResult = runAnalysis(log);
     renderBriefing(activeResult);
-    flowMessage.textContent = "Local analysis complete. Based on the log, built-in sample evidence and your uploaded files.";
+    const cited = activeResult.evidence.filter((item) => item.fileName).length;
+    flowMessage.textContent = uploadedDocuments.some((item) => !item.isLog) ? `Local analysis complete. ${cited} of ${uploadedDocuments.filter((item) => !item.isLog).length} evidence file(s) matched this log.` : "Local analysis complete using the log and built-in sample evidence. Upload files to add your own.";
     document.querySelector("#ai-card").hidden = true;
     aiSummary = "";
     if (aiEnabled()) {
@@ -390,7 +396,11 @@ async function geminiRequest(path, options = {}) {
     headers: { "x-goog-api-key": aiEls.key.value.trim(), "Content-Type": "application/json" }
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || `Gemini request failed (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(data?.error?.message || `Gemini request failed (HTTP ${response.status}).`);
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -405,7 +415,10 @@ async function connectGemini() {
       .filter((model) => (model.supportedGenerationMethods || []).includes("generateContent") && /gemini/i.test(model.name) && !/image|tts|audio|embedding|live|robotics|computer/i.test(model.name))
       .map((model) => model.name);
     if (!usable.length) throw new Error("This key has no Gemini text models available.");
-    usable.sort((a, b) => (/flash/.test(b) - /flash/.test(a)) || (/lite/.test(a) - /lite/.test(b)) || b.localeCompare(a));
+    // Prefer plain "flash" models. Pro, preview and experimental models often have no free quota.
+    const rank = (name) => (/pro|omni|preview|exp|thinking|deep/i.test(name) ? 10 : 0) + (/flash/.test(name) ? 0 : 5) + (/lite/.test(name) ? -1 : 0) + (/latest$/.test(name) ? -2 : 0);
+    usable.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    aiCandidates = usable;
     aiEls.model.innerHTML = usable.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name.replace("models/", ""))}</option>`).join("");
     aiEls.model.hidden = false;
     aiModel = usable[0];
@@ -445,18 +458,31 @@ async function runGeminiSummary(log, result) {
   aiSummary = "";
   card.hidden = false;
   output.textContent = "Asking Gemini…";
-  try {
-    const data = await geminiRequest(`${aiModel}:generateContent`, {
-      method: "POST",
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: buildAiPrompt(log, result) }] }], generationConfig: { temperature: 0.2 } })
-    });
-    const text = (data.candidates?.[0]?.content?.parts || []).map((part) => part.text || "").join("").trim();
-    if (!text) throw new Error("Gemini returned no text.");
-    aiSummary = text;
-    output.textContent = text;
-  } catch (error) {
-    output.textContent = `AI summary unavailable: ${error.message}\nThe local analysis above is unaffected.`;
+  const queue = [aiModel, ...aiCandidates.filter((name) => name !== aiModel)].slice(0, 6);
+  const tried = [];
+  let lastError = null;
+  for (const model of queue) {
+    try {
+      output.textContent = `Asking Gemini (${model.replace("models/", "")})…`;
+      const data = await geminiRequest(`${model}:generateContent`, {
+        method: "POST",
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: buildAiPrompt(log, result) }] }], generationConfig: { temperature: 0.2 } })
+      });
+      const text = (data.candidates?.[0]?.content?.parts || []).map((part) => part.text || "").join("").trim();
+      if (!text) throw Object.assign(new Error("Gemini returned no text."), { status: 503 });
+      aiSummary = text;
+      aiModel = model;
+      aiEls.model.value = model;
+      output.textContent = text;
+      return;
+    } catch (error) {
+      tried.push(model.replace("models/", ""));
+      lastError = error;
+      if (![404, 429, 500, 503].includes(error.status)) break; // bad key or bad request: other models will fail too
+    }
   }
+  const reason = String(lastError?.message || "unknown error").split("\n")[0].slice(0, 220);
+  output.textContent = `AI summary unavailable: ${reason}\nTried: ${tried.join(", ")}.\nThe local analysis above is unaffected.`;
 }
 
 aiEls.connect.addEventListener("click", connectGemini);
