@@ -1,29 +1,34 @@
 const config = window.NIGHTWATCH_CONFIG || { mode: "offline" };
 let activeResult = null;
+let uploadedDocuments = [];
 
 const evidenceLibrary = [
   {
     source: "incident-memory/march-db-pool-exhaustion.md",
     title: "Database pool exhaustion during checkout",
     keywords: ["database", "connection", "pool", "postgres", "timeout", "checkout"],
+    content: "Checkout requests returned HTTP 500 while PostgreSQL had zero idle connections and a growing waiting queue.",
     detail: "The earlier incident had HTTP 500 errors, zero idle database connections, and a growing waiting queue."
   },
   {
     source: "runbooks/database-connection-runbook.md",
     title: "Database connection saturation runbook",
     keywords: ["database", "connection", "pool", "query", "timeout"],
+    content: "Check connection count, waiting requests, and query duration before changing limits or rolling back a release.",
     detail: "Validate connection counts and slow queries before changing limits or rolling back a release."
   },
   {
     source: "deployment-history/checkout-api-v2.4.1.json",
     title: "checkout-api v2.4.1",
     keywords: ["checkout", "transaction", "database", "500"],
+    content: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC.",
     detail: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC."
   },
   {
     source: "incident-memory/september-payment-provider-502.md",
     title: "Payment provider 502 errors",
     keywords: ["payment", "gateway", "provider", "502", "upstream"],
+    content: "The payment provider outage caused upstream 502 responses. Check provider status before enabling the documented retry path.",
     detail: "A provider outage previously caused upstream payment errors; the team checked provider status before enabling the documented retry path."
   }
 ];
@@ -54,6 +59,30 @@ const paymentResult = {
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+function keywordsFrom(text) {
+  return [...new Set((text.toLowerCase().match(/[a-z0-9_-]{3,}/g) || []).filter((word) => !["the", "and", "with", "from", "that", "this", "error", "warn"].includes(word)))];
+}
+
+function bestExcerpt(content, terms) {
+  const lines = content.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!lines.length) return "No readable text was found in this file.";
+  return lines
+    .map((line) => ({ line, score: keywordsFrom(line).filter((word) => terms.includes(word)).length }))
+    .sort((a, b) => b.score - a.score)[0].line.slice(0, 260);
+}
+
+function searchEvidence(log) {
+  const logTerms = keywordsFrom(log);
+  return [...evidenceLibrary, ...uploadedDocuments]
+    .map((item) => {
+      const score = (item.keywords || []).filter((word) => logTerms.includes(word)).length;
+      return { ...item, score, detail: bestExcerpt(item.content, logTerms) };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+}
+
 function setAgentState(name, state, text) {
   const card = document.querySelector(`[data-agent="${name}"]`);
   card.classList.remove("active", "done");
@@ -63,11 +92,7 @@ function setAgentState(name, state, text) {
 
 function runAnalysis(log) {
   const text = log.toLowerCase();
-  const matches = evidenceLibrary
-    .map((item) => ({ item, score: item.keywords.filter((word) => text.includes(word)).length }))
-    .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map(({ item }) => item);
+  const matches = searchEvidence(log);
 
   if (/(database|postgres|connection|pool)/.test(text)) {
     return { ...databaseResult, evidence: matches.length ? matches.slice(0, 3) : databaseResult.evidence };
@@ -86,6 +111,40 @@ function runAnalysis(log) {
     ],
     evidence: matches.length ? matches.slice(0, 3) : evidenceLibrary.slice(0, 2)
   };
+}
+
+function escapeHtml(value) {
+  return value.replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]);
+}
+
+function renderUploadedFiles() {
+  const list = document.querySelector("#upload-list");
+  const status = document.querySelector("#upload-status");
+  status.textContent = uploadedDocuments.length ? `${uploadedDocuments.length} local file${uploadedDocuments.length === 1 ? "" : "s"} ready` : "No files loaded";
+  list.innerHTML = uploadedDocuments.map((document, index) => `<span class="file-chip">${escapeHtml(document.fileName)}<button type="button" aria-label="Remove ${escapeHtml(document.fileName)}" data-file-index="${index}">×</button></span>`).join("");
+}
+
+async function addUploadedFiles(fileList) {
+  const files = [...fileList];
+  const allowed = /\.(txt|log|md|json|csv)$/i;
+  const accepted = files.filter((file) => allowed.test(file.name) && file.size <= 1024 * 1024);
+  const ignored = files.length - accepted.length;
+  const documents = await Promise.all(accepted.map(async (file) => {
+    const content = await file.text();
+    return {
+      fileName: file.name,
+      source: `uploaded/${file.name}`,
+      title: `Uploaded: ${file.name}`,
+      keywords: keywordsFrom(content),
+      content,
+      detail: bestExcerpt(content, [])
+    };
+  }));
+  uploadedDocuments = [...documents, ...uploadedDocuments].slice(0, 12);
+  const logFile = documents.find((document) => /\.(log|txt)$/i.test(document.fileName) || /error|exception|traceback/i.test(document.content));
+  if (logFile) document.querySelector("#log-input").value = logFile.content.slice(0, 12000);
+  renderUploadedFiles();
+  if (ignored) document.querySelector("#flow-message").textContent = "Only text, log, markdown, JSON, and CSV files up to 1 MB were loaded.";
 }
 
 function renderBriefing(result) {
@@ -136,6 +195,33 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
     button.disabled = false;
     button.innerHTML = "Analyze incident <span>↗</span>";
   }
+});
+
+const uploadZone = document.querySelector("#upload-zone");
+const evidenceInput = document.querySelector("#evidence-input");
+
+evidenceInput.addEventListener("change", async () => {
+  await addUploadedFiles(evidenceInput.files);
+  evidenceInput.value = "";
+});
+
+["dragenter", "dragover"].forEach((eventName) => uploadZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  uploadZone.classList.add("is-dragging");
+}));
+
+["dragleave", "drop"].forEach((eventName) => uploadZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  uploadZone.classList.remove("is-dragging");
+}));
+
+uploadZone.addEventListener("drop", async (event) => addUploadedFiles(event.dataTransfer.files));
+
+document.querySelector("#upload-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-file-index]");
+  if (!button) return;
+  uploadedDocuments.splice(Number(button.dataset.fileIndex), 1);
+  renderUploadedFiles();
 });
 
 document.querySelector("#save-button").addEventListener("click", () => {
