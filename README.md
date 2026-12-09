@@ -27,7 +27,25 @@ NightWatch never changes infrastructure. Every next step needs human approval.
 
 The key is kept in `sessionStorage` for the tab and sent only to `generativelanguage.googleapis.com`. It is never in the source code, and no key is built into the hosted site. The AI summary can be wrong, so verify it. The local analysis still runs and works without a key. If the AI call fails, the local result is unaffected.
 
-Status: the Gemini request flow was tested against a mock server. Test it with a real key before presenting it as working.
+Status: the Gemini request flow and the four-agent pipeline were tested in Chrome against a mock server. Test with a real key before presenting it as working.
+
+## The four agents
+
+Each investigation runs four steps in order, and each step's output is shown on its card with its source:
+
+1. **Triage**: affected service, symptom and a severity, from the parsed log facts.
+2. **Memory Search**: ranks the evidence candidates (your uploads first, then built-in samples) and says why each is relevant. It can only pick files that were actually found.
+3. **Root-Cause**: cause, confidence and why, using the triage result, the chosen evidence and any deployment record.
+4. **Incident Commander**: impact, suggested actions with a risk level, and a short Slack/WhatsApp update.
+
+Without a Gemini key, or with AI off, every step runs as local rules in the browser. With AI on, each step is a separate Gemini call whose JSON reply is checked before use. If a reply is malformed, or Gemini fails (for example quota), that step falls back to local rules and stops further Gemini calls for that run. The "How this analysis was produced" card and the report both state which steps used Gemini. All actions are suggestions; nothing is executed.
+
+## Watch mode
+
+- **Watch URL**: reads a log URL every 10/30/60 seconds. The first read is only a baseline. The host must allow browser (CORS) access, and an https page cannot read http URLs.
+- **Simulate live incident**: plays scripted demo lines (healthy traffic, then a checkout database incident). It is labelled "SIMULATED STREAM" on screen and in the report. It is not real production data.
+- **Spike rule**: 3 or more new error lines across two consecutive checks starts an investigation automatically and shows an alert banner. A check with no errors re-arms it.
+- Watch mode only analyzes. It does not change infrastructure, and it cannot reach private logs without a backend.
 
 ## Sample data
 

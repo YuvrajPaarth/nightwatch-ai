@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Evidence-backed AI incident investigation dashboard." />
     <title>NightWatch AI</title>
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
     <main class="app-shell">
@@ -16,6 +16,8 @@
           <span class="status-pill" id="storage-status"><i></i> Browser storage</span>
         </div>
       </header>
+
+      <div class="alert-banner" id="alert-banner" role="alert" hidden><span id="alert-text"></span><button type="button" id="alert-dismiss" aria-label="Dismiss alert">×</button></div>
 
       <section class="hero">
         <div>
@@ -50,6 +52,7 @@
             <select id="ai-model" aria-label="Gemini model" hidden></select>
             <label class="ai-consent"><input id="ai-enable" type="checkbox" disabled /> Send the log and short evidence excerpts to Google Gemini when I analyze</label>
           </div>
+          <p class="save-message" id="log-source"></p>
           <button id="analyze-button" class="primary-button" type="button">Analyze incident <span>↗</span></button>
         </div>
 
@@ -66,13 +69,27 @@
         </aside>
       </section>
 
+      <section class="watch-section panel" id="watch-section" aria-label="Watch mode">
+        <div class="section-heading"><div><p class="eyebrow">WATCH MODE</p><h2>Auto-analyze when errors spike</h2></div><span class="live-dot" id="watch-badge" hidden>SIMULATED STREAM</span></div>
+        <p class="ai-help">Reads a log URL on a timer, or plays a scripted demo incident. When 3 or more new error lines show up across two consecutive checks, NightWatch runs the investigation by itself. It only analyzes and suggests; it never changes infrastructure. A URL must allow browser (CORS) access, and a page served over https cannot read http URLs.</p>
+        <div class="watch-row">
+          <input id="watch-url" type="url" placeholder="https://your-host/app.log" spellcheck="false" />
+          <select id="watch-interval" aria-label="Check interval"><option value="10">every 10 s</option><option value="30" selected>every 30 s</option><option value="60">every 60 s</option></select>
+          <button id="watch-start" class="secondary-button" type="button">Watch URL</button>
+          <button id="watch-sim" class="secondary-button" type="button">Simulate live incident</button>
+          <button id="watch-stop" class="secondary-button" type="button" disabled>Stop</button>
+        </div>
+        <p class="save-message" id="watch-status">Not watching.</p>
+        <pre id="live-log" hidden aria-label="Latest log lines"></pre>
+      </section>
+
       <section class="agent-section" id="agent-section" aria-live="polite">
         <div class="section-heading"><div><p class="eyebrow">02 / AGENT HANDOFFS</p><h2>Investigation flow</h2></div><p id="flow-message">Run an analysis to begin.</p></div>
         <div class="agent-grid">
-          <article class="agent-card" data-agent="triage"><span class="agent-number">01</span><h3>Triage</h3><p>Reads the alert and identifies the affected service.</p><span class="agent-state">Waiting</span></article>
-          <article class="agent-card" data-agent="memory"><span class="agent-number">02</span><h3>Memory search</h3><p>Finds related incident reports and runbooks.</p><span class="agent-state">Waiting</span></article>
-          <article class="agent-card" data-agent="cause"><span class="agent-number">03</span><h3>Root cause</h3><p>Connects the error pattern to deployment context.</p><span class="agent-state">Waiting</span></article>
-          <article class="agent-card" data-agent="commander"><span class="agent-number">04</span><h3>Commander</h3><p>Prepares an evidence-backed human briefing.</p><span class="agent-state">Waiting</span></article>
+          <article class="agent-card" data-agent="triage"><span class="agent-number">01</span><h3>Triage</h3><p>Reads the alert and identifies the affected service.</p><span class="agent-state">Waiting</span><p class="agent-output"></p><span class="agent-source"></span></article>
+          <article class="agent-card" data-agent="memory"><span class="agent-number">02</span><h3>Memory search</h3><p>Finds related incident reports and runbooks.</p><span class="agent-state">Waiting</span><p class="agent-output"></p><span class="agent-source"></span></article>
+          <article class="agent-card" data-agent="cause"><span class="agent-number">03</span><h3>Root cause</h3><p>Connects the error pattern to deployment context.</p><span class="agent-state">Waiting</span><p class="agent-output"></p><span class="agent-source"></span></article>
+          <article class="agent-card" data-agent="commander"><span class="agent-number">04</span><h3>Commander</h3><p>Prepares an evidence-backed human briefing.</p><span class="agent-state">Waiting</span><p class="agent-output"></p><span class="agent-source"></span></article>
         </div>
       </section>
 
@@ -90,9 +107,9 @@
       </section>
 
       <section class="ai-card" id="ai-card" hidden>
-        <p class="eyebrow">AI-ASSISTED SUMMARY · GOOGLE GEMINI</p>
+        <p class="eyebrow">HOW THIS ANALYSIS WAS PRODUCED</p>
         <pre id="ai-output"></pre>
-        <p class="save-message">Generated by an external AI model from your log and evidence excerpts. It can be wrong. Verify it before acting.</p>
+        <p class="save-message" id="ai-note"></p>
       </section>
 
       <section class="report-section" id="report-section" hidden>
@@ -103,6 +120,6 @@
       </section>
     </main>
     <footer>NightWatch AI · Local-first prototype · No server; optional Gemini AI uses your own key · Evidence in, human approval out.</footer>
-        <script src="app.js?v=10"></script>
+        <script src="app.js?v=12"></script>
   </body>
 </html>
