@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Evidence-backed AI incident investigation dashboard." />
     <title>NightWatch AI</title>
-    <link rel="stylesheet" href="styles.css?v=5" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <main class="app-shell">
@@ -84,10 +84,12 @@
 
       <section class="report-section" id="report-section" hidden>
         <div class="section-heading"><div><p class="eyebrow">05 / SHAREABLE REPORT</p><h2>Engineer and stakeholder update</h2></div><p>Built from the current evidence only.</p></div>
+        <div class="command-actions share-actions"><button id="copy-update-button" class="secondary-button" type="button">Copy Slack / WhatsApp update</button><a id="whatsapp-link" class="secondary-button" href="https://wa.me/" target="_blank" rel="noopener noreferrer">Open in WhatsApp</a></div>
+        <p class="save-message" id="share-message">You send the message yourself. NightWatch does not connect to Slack or WhatsApp.</p>
         <pre id="report-output" aria-live="polite"></pre>
       </section>
     </main>
     <footer>NightWatch AI · Local-first prototype · Runs in your browser; files are never uploaded · Evidence in, human approval out.</footer>
-        <script src="app.js?v=5"></script>
+        <script src="app.js?v=6"></script>
   </body>
 </html>

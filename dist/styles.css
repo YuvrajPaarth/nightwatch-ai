@@ -58,3 +58,4 @@ textarea:focus { outline: 2px solid var(--cyan); outline-offset: 2px; }
 footer { text-align: center; padding: 28px; border-top: 1px solid var(--line); color: #71829e; font: .72rem "DM Mono", ui-monospace, Menlo, Consolas, monospace; }
 @media (max-width: 760px) { .app-shell { width: min(100% - 28px, 1180px); }.topbar, .hero, .workspace, .briefing-grid { grid-template-columns: 1fr; display: grid; }.hero { padding-top: 42px; }.status-row { justify-content: flex-start; }.agent-grid, .incident-timeline { grid-template-columns: 1fr 1fr; }.panel, .command-card { padding: 20px; } }
 @media (max-width: 430px) { .topbar { gap: 16px; align-items: flex-start; }.agent-grid { grid-template-columns: 1fr; } h1 { font-size: 2.7rem; } }
+.secondary-button { text-decoration: none; display: inline-block; font-size: inherit; }

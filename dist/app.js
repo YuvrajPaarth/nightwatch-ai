@@ -1,5 +1,6 @@
 let activeResult = null;
 let uploadedDocuments = [];
+let shareUpdate = "";
 
 const evidenceLibrary = [
   {
@@ -338,10 +339,25 @@ document.querySelector("#report-button").addEventListener("click", () => {
   const impact = scenarioOf(activeResult) === "database" ? "Checkout and payment-confirmation requests may fail or become slow for customers." : scenarioOf(activeResult) === "payment" ? "Customers may be unable to complete payments while the upstream provider path fails." : "Customer impact is not confirmed; the alert needs engineer review.";
   const evidence = activeResult.evidence.map((item) => `- ${item.title} (${item.source}): ${item.detail}`).join("\n");
   const actions = activeResult.actions.map((action, index) => `${index + 1}. ${action}`).join("\n");
-  document.querySelector("#report-output").textContent = `INCIDENT REPORT\n\nTitle: ${activeResult.cause}\nSeverity: ${severity}\nUser impact: ${impact}\n\nRoot-cause hypothesis\n${activeResult.explanation}\n\nWhy this is likely\n${reasoning.headline}\n\nEvidence\n${evidence}\n\nSafe next actions\n${actions}\n\nSlack / WhatsApp update\n🚨 Investigating ${activeResult.cause}. ${impact} Current hypothesis: ${activeResult.explanation} No production changes have been made; a human incident commander must approve the next action.`;
+  const update = `🚨 Investigating ${activeResult.cause}. ${impact} Current hypothesis: ${activeResult.explanation} No production changes have been made; a human incident commander must approve the next action.`;
+  shareUpdate = update;
+  document.querySelector("#whatsapp-link").href = `https://wa.me/?text=${encodeURIComponent(update)}`;
+  document.querySelector("#share-message").textContent = "You send the message yourself. NightWatch does not connect to Slack or WhatsApp.";
+  document.querySelector("#report-output").textContent = `INCIDENT REPORT\n\nTitle: ${activeResult.cause}\nSeverity: ${severity}\nUser impact: ${impact}\n\nRoot-cause hypothesis\n${activeResult.explanation}\n\nWhy this is likely\n${reasoning.headline}\n\nEvidence\n${evidence}\n\nSafe next actions\n${actions}\n\nSlack / WhatsApp update\n${update}`;
   document.querySelector("#report-section").hidden = false;
   document.querySelector("#report-section").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 const savedCount = JSON.parse(localStorage.getItem("nightwatch-analyses") || "[]").length;
 if (savedCount) document.querySelector("#storage-status").innerHTML = `<i></i> ${savedCount} saved locally`;
+
+document.querySelector("#copy-update-button").addEventListener("click", async () => {
+  const message = document.querySelector("#share-message");
+  if (!shareUpdate) return;
+  try {
+    await navigator.clipboard.writeText(shareUpdate);
+    message.textContent = "Update copied. Paste it into Slack or WhatsApp.";
+  } catch (error) {
+    message.textContent = "Copy was blocked by the browser. Select the update text in the report and copy it manually.";
+  }
+});
