@@ -8,8 +8,9 @@ NightWatch is a self-contained incident-investigation demo. It runs entirely in 
 2. Accepts drag-and-drop text, log, Markdown, JSON, and CSV evidence files (up to 1 MB each).
 3. Detects common database-connection and payment-provider incident patterns.
 4. Searches both uploaded files and a built-in evidence library of incident reports, runbooks, and deployment context.
-5. Shows a clear incident briefing with safe, human-approved next steps and a cited matching line.
-6. Saves completed analyses only in the visitor's browser using `localStorage`.
+5. Turns the evidence into an incident timeline and an explainable confidence breakdown.
+6. Generates a shareable incident report, including a short Slack/WhatsApp update.
+7. Saves completed analyses only in the visitor's browser using `localStorage`.
 
 ## Run locally
 

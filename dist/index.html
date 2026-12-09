@@ -72,12 +72,22 @@
         </div>
       </section>
 
+      <section class="timeline-section" id="timeline-section" hidden>
+        <div class="section-heading"><div><p class="eyebrow">03 / INCIDENT TIMELINE</p><h2>What changed, and when?</h2></div><p>Evidence is ordered into one decision path.</p></div>
+        <ol class="incident-timeline" id="timeline-list" aria-label="Incident event timeline"></ol>
+      </section>
+
       <section class="briefing-section" id="briefing-section" hidden>
-        <div class="section-heading"><div><p class="eyebrow">03 / INCIDENT BRIEFING</p><h2>Decision support, not automation.</h2></div><span class="confidence" id="confidence-label">High signal</span></div>
+        <div class="section-heading"><div><p class="eyebrow">04 / INCIDENT BRIEFING</p><h2>Decision support, not automation.</h2></div><span class="confidence" id="confidence-label">High signal</span></div>
         <div class="briefing-grid">
-          <article class="command-card"><p class="eyebrow">LIKELY CAUSE</p><h3 id="cause-title">Database connection pool exhaustion</h3><p id="cause-copy"></p><div class="action-list"><p class="eyebrow">SAFE NEXT STEPS</p><ol id="actions-list"></ol></div><button id="save-button" class="secondary-button" type="button">Save on this device</button><p class="save-message" id="save-message"></p></article>
-          <div class="evidence-column"><p class="eyebrow">CITED EVIDENCE</p><div id="evidence-list"></div></div>
+          <article class="command-card"><p class="eyebrow">LIKELY CAUSE</p><h3 id="cause-title">Database connection pool exhaustion</h3><p id="cause-copy"></p><div class="action-list"><p class="eyebrow">SAFE NEXT STEPS</p><ol id="actions-list"></ol></div><div class="command-actions"><button id="report-button" class="primary-button report-button" type="button">Generate incident report</button><button id="save-button" class="secondary-button" type="button">Save on this device</button></div><p class="save-message" id="save-message"></p></article>
+          <div class="evidence-column"><section class="why-card"><p class="eyebrow">WHY THIS IS LIKELY</p><h3 id="why-headline">Evidence is evaluated after analysis.</h3><ul id="signal-list"></ul></section><p class="eyebrow evidence-heading">CITED EVIDENCE</p><div id="evidence-list"></div></div>
         </div>
+      </section>
+
+      <section class="report-section" id="report-section" hidden>
+        <div class="section-heading"><div><p class="eyebrow">05 / SHAREABLE REPORT</p><h2>Engineer and stakeholder update</h2></div><p>Built from the current evidence only.</p></div>
+        <pre id="report-output" aria-live="polite"></pre>
       </section>
     </main>
     <footer>NightWatch AI · Hackathon demo · Evidence in, human approval out.</footer>

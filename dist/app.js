@@ -83,6 +83,75 @@ function searchEvidence(log) {
     .slice(0, 3);
 }
 
+function firstTime(log) {
+  const match = log.match(/T(\d{2}:\d{2})/) || log.match(/\b(\d{2}:\d{2})\b/);
+  return match ? match[1] : "21:42";
+}
+
+function addMinutes(time, minutes) {
+  const [hour, minute] = time.split(":").map(Number);
+  const date = new Date(2026, 0, 1, hour, minute + minutes);
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function overlapPercent(log, evidence) {
+  if (!evidence?.keywords?.length) return 0;
+  const logTerms = keywordsFrom(log);
+  return Math.round((evidence.keywords.filter((word) => logTerms.includes(word)).length / evidence.keywords.length) * 100);
+}
+
+function scenarioOf(result) {
+  if (result.cause.includes("Database")) return "database";
+  if (result.cause.includes("payment")) return "payment";
+  return "unknown";
+}
+
+function buildTimeline(result, log) {
+  const alertTime = firstTime(log);
+  const scenario = scenarioOf(result);
+  const historical = result.evidence[0]?.title || "closest incident-memory source";
+  if (scenario === "database") {
+    return [
+      { time: "21:30", title: "checkout-api v2.4.1 deployed", detail: "Order-confirmation writes moved into the checkout transaction." },
+      { time: alertTime, title: "Checkout errors begin", detail: "Connection timeouts and HTTP 500 responses appear in the alert." },
+      { time: addMinutes(alertTime, 1), title: "Connection pool saturates", detail: "The alert reports zero idle connections and a waiting queue." },
+      { time: addMinutes(alertTime, 2), title: "Historical match found", detail: `NightWatch linked ${historical} as the closest evidence source.` }
+    ];
+  }
+  if (scenario === "payment") {
+    return [
+      { time: "21:30", title: "Recent service context loaded", detail: "NightWatch checks the latest local deployment record." },
+      { time: alertTime, title: "Payment provider errors begin", detail: "The alert includes upstream or HTTP 502 signals." },
+      { time: addMinutes(alertTime, 1), title: "Provider path isolated", detail: "The payment integration is identified as the likely failing boundary." },
+      { time: addMinutes(alertTime, 2), title: "Historical match found", detail: `NightWatch linked ${historical} as the closest evidence source.` }
+    ];
+  }
+  return [
+    { time: alertTime, title: "New alert received", detail: "NightWatch extracted the earliest timestamp from the supplied log." },
+    { time: addMinutes(alertTime, 1), title: "Error pattern triaged", detail: "No confident known-pattern match was found." },
+    { time: addMinutes(alertTime, 2), title: "Closest evidence reviewed", detail: `The top available source is ${historical}.` },
+    { time: addMinutes(alertTime, 3), title: "Human review requested", detail: "A human must validate the diagnosis before any production action." }
+  ];
+}
+
+function buildReasoning(result, log) {
+  const errors = log.split(/\r?\n/).filter((line) => /error|timeout|500|502|failed/i.test(line)).length;
+  const deployment = result.evidence.find((item) => /deployment/i.test(item.source)) || result.evidence.find((item) => /v\d+\.\d+/i.test(item.title));
+  const historical = result.evidence.find((item) => /incident-memory|uploaded/i.test(item.source)) || result.evidence[0];
+  const match = overlapPercent(log, historical);
+  const confidence = result.confidence.includes("High") ? "High confidence" : result.confidence.includes("Medium") ? "Medium confidence" : "Partial confidence";
+  const headline = match ? `${confidence}: ${errors || 1} error signal${errors === 1 ? "" : "s"}, deployment context, and a ${match}% keyword match agree.` : `${confidence}: the diagnosis is based on the available alert and evidence sources.`;
+  return {
+    headline,
+    items: [
+      { label: "Log evidence", text: `${errors || 1} error-related line${errors === 1 ? "" : "s"} in the supplied alert support this incident pattern.` },
+      { label: "Deployment evidence", text: deployment ? `${deployment.title}: ${deployment.detail}` : "No matching deployment file was supplied; treat deployment correlation as unconfirmed." },
+      { label: "Incident-memory evidence", text: historical ? `${historical.title}: ${historical.detail}` : "No historical evidence source matched this alert." },
+      { label: "Confidence", text: match ? `${match}% keyword overlap with the top matching source. This is an evidence signal, not proof.` : "No similarity percentage is available for this evidence set." }
+    ]
+  };
+}
+
 function setAgentState(name, state, text) {
   const card = document.querySelector(`[data-agent="${name}"]`);
   card.classList.remove("active", "done");
@@ -148,18 +217,24 @@ async function addUploadedFiles(fileList) {
 }
 
 function renderBriefing(result) {
+  const log = document.querySelector("#log-input").value;
+  const reasoning = buildReasoning(result, log);
   document.querySelector("#cause-title").textContent = result.cause;
   document.querySelector("#cause-copy").textContent = result.explanation;
   document.querySelector("#confidence-label").textContent = result.confidence || "Evidence-backed";
   document.querySelector("#actions-list").innerHTML = result.actions.map((action) => `<li>${action}</li>`).join("");
   document.querySelector("#evidence-list").innerHTML = result.evidence.map((item) => `
     <article class="evidence-card">
-      <p class="evidence-meta">${item.source}</p>
-      <h3>${item.title}</h3>
-      <p>${item.detail}</p>
+      <p class="evidence-meta">${escapeHtml(item.source)}</p>
+      <h3>${escapeHtml(item.title)}</h3>
+      <p>${escapeHtml(item.detail)}</p>
     </article>`).join("");
+  document.querySelector("#why-headline").textContent = reasoning.headline;
+  document.querySelector("#signal-list").innerHTML = reasoning.items.map((item) => `<li><strong>${escapeHtml(item.label)}</strong>${escapeHtml(item.text)}</li>`).join("");
+  document.querySelector("#timeline-list").innerHTML = buildTimeline(result, log).map((item) => `<li class="timeline-item"><span class="timeline-time">${escapeHtml(item.time)}</span><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.detail)}</p></li>`).join("");
+  document.querySelector("#timeline-section").hidden = false;
   document.querySelector("#briefing-section").hidden = false;
-  document.querySelector("#briefing-section").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelector("#timeline-section").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 document.querySelector("#analyze-button").addEventListener("click", async () => {
@@ -169,6 +244,8 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
   button.disabled = true;
   button.textContent = "Investigating…";
   document.querySelector("#briefing-section").hidden = true;
+  document.querySelector("#timeline-section").hidden = true;
+  document.querySelector("#report-section").hidden = true;
 
   for (const agent of ["triage", "memory", "cause", "commander"]) setAgentState(agent, "", "Waiting");
   const flow = [
@@ -232,6 +309,19 @@ document.querySelector("#save-button").addEventListener("click", () => {
   localStorage.setItem("nightwatch-analyses", JSON.stringify(history.slice(0, 10)));
   document.querySelector("#storage-status").innerHTML = `<i></i> ${Math.min(history.length, 10)} saved locally`;
   message.textContent = "Saved in this browser only.";
+});
+
+document.querySelector("#report-button").addEventListener("click", () => {
+  if (!activeResult) return;
+  const log = document.querySelector("#log-input").value;
+  const reasoning = buildReasoning(activeResult, log);
+  const severity = scenarioOf(activeResult) === "unknown" ? "SEV-3 / Investigating" : scenarioOf(activeResult) === "database" ? "SEV-2 / Checkout degradation" : "SEV-2 / Payment degradation";
+  const impact = scenarioOf(activeResult) === "database" ? "Checkout and payment-confirmation requests may fail or become slow for customers." : scenarioOf(activeResult) === "payment" ? "Customers may be unable to complete payments while the upstream provider path fails." : "Customer impact is not confirmed; the alert needs engineer review.";
+  const evidence = activeResult.evidence.map((item) => `- ${item.title} (${item.source}): ${item.detail}`).join("\n");
+  const actions = activeResult.actions.map((action, index) => `${index + 1}. ${action}`).join("\n");
+  document.querySelector("#report-output").textContent = `INCIDENT REPORT\n\nTitle: ${activeResult.cause}\nSeverity: ${severity}\nUser impact: ${impact}\n\nRoot-cause hypothesis\n${activeResult.explanation}\n\nWhy this is likely\n${reasoning.headline}\n\nEvidence\n${evidence}\n\nSafe next actions\n${actions}\n\nSlack / WhatsApp update\n🚨 Investigating ${activeResult.cause}. ${impact} Current hypothesis: ${activeResult.explanation} No production changes have been made; a human incident commander must approve the next action.`;
+  document.querySelector("#report-section").hidden = false;
+  document.querySelector("#report-section").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 const savedCount = JSON.parse(localStorage.getItem("nightwatch-analyses") || "[]").length;
