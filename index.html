@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Evidence-backed AI incident investigation dashboard." />
+    <title>NightWatch AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark">◉</span><span>NightWatch <strong>AI</strong></span></div>
+        <div class="status-row" aria-label="Service status">
+          <span class="status-pill"><i></i> AWS ready</span>
+          <span class="status-pill" id="supabase-status"><i></i> Supabase demo</span>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div>
+          <p class="eyebrow">INCIDENT INTELLIGENCE</p>
+          <h1>Find the signal.<br /><em>Keep the human in control.</em></h1>
+          <p class="hero-copy">NightWatch connects a noisy alert to the deployment that changed, the incident that came before, and a safe next action.</p>
+        </div>
+        <aside class="safety-note"><span>Human-in-the-loop</span><p>NightWatch never changes infrastructure. It gives evidence; your team decides.</p></aside>
+      </section>
+
+      <section class="workspace" aria-label="Incident analysis workspace">
+        <div class="input-panel panel">
+          <div class="section-heading"><div><p class="eyebrow">01 / INCOMING ALERT</p><h2>What happened?</h2></div><span class="live-dot">LIVE SAMPLE</span></div>
+          <label for="log-input">CloudWatch-style error log</label>
+          <textarea id="log-input" spellcheck="false">2026-12-09T21:42:12Z ERROR checkout-api request_id=5c912 payment-confirmation failed
+2026-12-09T21:42:12Z ERROR checkout-api database connection timeout after 3000ms
+2026-12-09T21:42:13Z WARN  checkout-api postgres pool active=50 idle=0 waiting=18
+2026-12-09T21:42:15Z ERROR checkout-api HTTP 500 POST /checkout</textarea>
+          <button id="analyze-button" class="primary-button" type="button">Analyze incident <span>↗</span></button>
+        </div>
+
+        <aside class="context-panel panel">
+          <div class="section-heading"><div><p class="eyebrow">LATEST CHANGE</p><h2>Deployment context</h2></div></div>
+          <div class="deployment-card">
+            <div class="deployment-top"><span class="service-icon">⌘</span><span class="version">v2.4.1</span></div>
+            <h3>checkout-api</h3>
+            <p>21:30 UTC · 12 min before errors</p>
+            <hr />
+            <p class="change">Enabled order-confirmation writes inside the checkout transaction.</p>
+          </div>
+          <div class="source-list"><span>Evidence sources</span><strong>3 files indexed</strong><p>S3: incidents/ and runbooks/</p></div>
+        </aside>
+      </section>
+
+      <section class="agent-section" id="agent-section" aria-live="polite">
+        <div class="section-heading"><div><p class="eyebrow">02 / AGENT HANDOFFS</p><h2>Investigation flow</h2></div><p id="flow-message">Run an analysis to begin.</p></div>
+        <div class="agent-grid">
+          <article class="agent-card" data-agent="triage"><span class="agent-number">01</span><h3>Triage</h3><p>Reads the alert and identifies the affected service.</p><span class="agent-state">Waiting</span></article>
+          <article class="agent-card" data-agent="memory"><span class="agent-number">02</span><h3>Memory search</h3><p>Finds related incident reports and runbooks.</p><span class="agent-state">Waiting</span></article>
+          <article class="agent-card" data-agent="cause"><span class="agent-number">03</span><h3>Root cause</h3><p>Connects the error pattern to deployment context.</p><span class="agent-state">Waiting</span></article>
+          <article class="agent-card" data-agent="commander"><span class="agent-number">04</span><h3>Commander</h3><p>Prepares an evidence-backed human briefing.</p><span class="agent-state">Waiting</span></article>
+        </div>
+      </section>
+
+      <section class="briefing-section" id="briefing-section" hidden>
+        <div class="section-heading"><div><p class="eyebrow">03 / INCIDENT BRIEFING</p><h2>Decision support, not automation.</h2></div><span class="confidence" id="confidence-label">High signal</span></div>
+        <div class="briefing-grid">
+          <article class="command-card"><p class="eyebrow">LIKELY CAUSE</p><h3 id="cause-title">Database connection pool exhaustion</h3><p id="cause-copy"></p><div class="action-list"><p class="eyebrow">SAFE NEXT STEPS</p><ol id="actions-list"></ol></div><button id="save-button" class="secondary-button" type="button">Save to Supabase</button><p class="save-message" id="save-message"></p></article>
+          <div class="evidence-column"><p class="eyebrow">CITED EVIDENCE</p><div id="evidence-list"></div></div>
+        </div>
+      </section>
+    </main>
+    <footer>NightWatch AI · Hackathon demo · Evidence in, human approval out.</footer>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
