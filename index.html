@@ -5,10 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Evidence-backed AI incident investigation dashboard." />
     <title>NightWatch AI</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=5" />
   </head>
   <body>
     <main class="app-shell">
@@ -31,8 +28,8 @@
 
       <section class="workspace" aria-label="Incident analysis workspace">
         <div class="input-panel panel">
-          <div class="section-heading"><div><p class="eyebrow">01 / INCOMING ALERT</p><h2>What happened?</h2></div><span class="live-dot">LIVE SAMPLE</span></div>
-          <label for="log-input">CloudWatch-style error log</label>
+          <div class="section-heading"><div><p class="eyebrow">01 / INCOMING ALERT</p><h2>What happened?</h2></div><span class="live-dot">SAMPLE DATA</span></div>
+          <label for="log-input">Error log (paste or upload a .log file)</label>
           <textarea id="log-input" spellcheck="false">2026-12-09T21:42:12Z ERROR checkout-api request_id=5c912 payment-confirmation failed
 2026-12-09T21:42:12Z ERROR checkout-api database connection timeout after 3000ms
 2026-12-09T21:42:13Z WARN  checkout-api postgres pool active=50 idle=0 waiting=18
@@ -50,7 +47,7 @@
         </div>
 
         <aside class="context-panel panel">
-          <div class="section-heading"><div><p class="eyebrow">LATEST CHANGE</p><h2>Deployment context</h2></div></div>
+          <div class="section-heading"><div><p class="eyebrow">SAMPLE CONTEXT</p><h2>Demo deployment</h2></div></div>
           <div class="deployment-card">
             <div class="deployment-top"><span class="service-icon">⌘</span><span class="version">v2.4.1</span></div>
             <h3>checkout-api</h3>
@@ -58,7 +55,7 @@
             <hr />
             <p class="change">Enabled order-confirmation writes inside the checkout transaction.</p>
           </div>
-          <div class="source-list"><span>Evidence library</span><strong>3 local sources indexed</strong><p>Built-in incidents and runbooks</p></div>
+          <div class="source-list"><span>Evidence library</span><strong>4 built-in sample sources</strong><p>Demo incidents, runbook and deployment note. Your uploaded files are searched too.</p></div>
         </aside>
       </section>
 
@@ -90,8 +87,7 @@
         <pre id="report-output" aria-live="polite"></pre>
       </section>
     </main>
-    <footer>NightWatch AI · Hackathon demo · Evidence in, human approval out.</footer>
-    <script src="config.js?v=4"></script>
-    <script src="app.js?v=4"></script>
+    <footer>NightWatch AI · Local-first prototype · Runs in your browser; files are never uploaded · Evidence in, human approval out.</footer>
+        <script src="app.js?v=5"></script>
   </body>
 </html>
