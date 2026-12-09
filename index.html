@@ -15,8 +15,8 @@
       <header class="topbar">
         <div class="brand"><span class="brand-mark">◉</span><span>NightWatch <strong>AI</strong></span></div>
         <div class="status-row" aria-label="Service status">
-          <span class="status-pill"><i></i> AWS ready</span>
-          <span class="status-pill" id="supabase-status"><i></i> Supabase demo</span>
+          <span class="status-pill"><i></i> Offline ready</span>
+          <span class="status-pill" id="storage-status"><i></i> Browser storage</span>
         </div>
       </header>
 
@@ -24,7 +24,7 @@
         <div>
           <p class="eyebrow">INCIDENT INTELLIGENCE</p>
           <h1>Find the signal.<br /><em>Keep the human in control.</em></h1>
-          <p class="hero-copy">NightWatch connects a noisy alert to the deployment that changed, the incident that came before, and a safe next action.</p>
+          <p class="hero-copy">NightWatch connects a noisy alert to a relevant past incident, a likely deployment link, and a safe next action.</p>
         </div>
         <aside class="safety-note"><span>Human-in-the-loop</span><p>NightWatch never changes infrastructure. It gives evidence; your team decides.</p></aside>
       </section>
@@ -49,7 +49,7 @@
             <hr />
             <p class="change">Enabled order-confirmation writes inside the checkout transaction.</p>
           </div>
-          <div class="source-list"><span>Evidence sources</span><strong>3 files indexed</strong><p>S3: incidents/ and runbooks/</p></div>
+          <div class="source-list"><span>Evidence library</span><strong>3 local sources indexed</strong><p>Built-in incidents and runbooks</p></div>
         </aside>
       </section>
 
@@ -66,13 +66,12 @@
       <section class="briefing-section" id="briefing-section" hidden>
         <div class="section-heading"><div><p class="eyebrow">03 / INCIDENT BRIEFING</p><h2>Decision support, not automation.</h2></div><span class="confidence" id="confidence-label">High signal</span></div>
         <div class="briefing-grid">
-          <article class="command-card"><p class="eyebrow">LIKELY CAUSE</p><h3 id="cause-title">Database connection pool exhaustion</h3><p id="cause-copy"></p><div class="action-list"><p class="eyebrow">SAFE NEXT STEPS</p><ol id="actions-list"></ol></div><button id="save-button" class="secondary-button" type="button">Save to Supabase</button><p class="save-message" id="save-message"></p></article>
+          <article class="command-card"><p class="eyebrow">LIKELY CAUSE</p><h3 id="cause-title">Database connection pool exhaustion</h3><p id="cause-copy"></p><div class="action-list"><p class="eyebrow">SAFE NEXT STEPS</p><ol id="actions-list"></ol></div><button id="save-button" class="secondary-button" type="button">Save on this device</button><p class="save-message" id="save-message"></p></article>
           <div class="evidence-column"><p class="eyebrow">CITED EVIDENCE</p><div id="evidence-list"></div></div>
         </div>
       </section>
     </main>
     <footer>NightWatch AI · Hackathon demo · Evidence in, human approval out.</footer>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="app.js"></script>
   </body>

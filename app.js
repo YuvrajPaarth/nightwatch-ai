@@ -1,8 +1,34 @@
-const config = window.NIGHTWATCH_CONFIG || {};
-let supabaseClient = null;
+const config = window.NIGHTWATCH_CONFIG || { mode: "offline" };
 let activeResult = null;
 
-const demoResult = {
+const evidenceLibrary = [
+  {
+    source: "incident-memory/march-db-pool-exhaustion.md",
+    title: "Database pool exhaustion during checkout",
+    keywords: ["database", "connection", "pool", "postgres", "timeout", "checkout"],
+    detail: "The earlier incident had HTTP 500 errors, zero idle database connections, and a growing waiting queue."
+  },
+  {
+    source: "runbooks/database-connection-runbook.md",
+    title: "Database connection saturation runbook",
+    keywords: ["database", "connection", "pool", "query", "timeout"],
+    detail: "Validate connection counts and slow queries before changing limits or rolling back a release."
+  },
+  {
+    source: "deployment-history/checkout-api-v2.4.1.json",
+    title: "checkout-api v2.4.1",
+    keywords: ["checkout", "transaction", "database", "500"],
+    detail: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC."
+  },
+  {
+    source: "incident-memory/september-payment-provider-502.md",
+    title: "Payment provider 502 errors",
+    keywords: ["payment", "gateway", "provider", "502", "upstream"],
+    detail: "A provider outage previously caused upstream payment errors; the team checked provider status before enabling the documented retry path."
+  }
+];
+
+const databaseResult = {
   cause: "Database connection pool exhaustion",
   confidence: "High signal",
   explanation: "Checkout requests began timing out while the PostgreSQL pool had zero idle connections. The error spike started 12 minutes after checkout-api v2.4.1 added synchronous order-confirmation writes.",
@@ -11,11 +37,19 @@ const demoResult = {
     "Compare the failure window with the checkout-api v2.4.1 change.",
     "Prepare a rollback; a human incident commander must approve it first."
   ],
-  evidence: [
-    { source: "incidents/march-db-pool-exhaustion.md", title: "Database pool exhaustion during checkout", detail: "The earlier incident had HTTP 500 errors, zero idle database connections, and a growing waiting queue." },
-    { source: "runbooks/database-connection-runbook.md", title: "Database connection saturation runbook", detail: "Validate connection counts and slow queries before changing limits or rolling back a release." },
-    { source: "deployment_history.json", title: "checkout-api v2.4.1", detail: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC." }
-  ]
+  evidence: evidenceLibrary.slice(0, 3)
+};
+
+const paymentResult = {
+  cause: "Upstream payment-provider failure",
+  confidence: "Medium signal",
+  explanation: "The alert contains payment-provider or 502 indicators. The local incident memory has a similar provider-outage pattern, but the provider status must be checked before making a change.",
+  actions: [
+    "Check the payment provider status page and current upstream error rate.",
+    "Confirm whether the latest payment deployment changed retry or timeout settings.",
+    "Use a documented retry or fallback only after human approval."
+  ],
+  evidence: [evidenceLibrary[3], evidenceLibrary[2]]
 };
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -27,15 +61,31 @@ function setAgentState(name, state, text) {
   card.querySelector(".agent-state").textContent = text;
 }
 
-async function runAnalysis(log) {
-  if (!config.INCIDENT_API_URL) return demoResult;
-  const response = await fetch(`${config.INCIDENT_API_URL.replace(/\/$/, "")}/analyze`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ log })
-  });
-  if (!response.ok) throw new Error("AWS incident API could not analyze the alert.");
-  return response.json();
+function runAnalysis(log) {
+  const text = log.toLowerCase();
+  const matches = evidenceLibrary
+    .map((item) => ({ item, score: item.keywords.filter((word) => text.includes(word)).length }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ item }) => item);
+
+  if (/(database|postgres|connection|pool)/.test(text)) {
+    return { ...databaseResult, evidence: matches.length ? matches.slice(0, 3) : databaseResult.evidence };
+  }
+  if (/(payment|gateway|provider|502|upstream)/.test(text)) {
+    return { ...paymentResult, evidence: matches.length ? matches.slice(0, 3) : paymentResult.evidence };
+  }
+  return {
+    cause: "New error pattern — manual investigation needed",
+    confidence: "Partial signal",
+    explanation: "NightWatch could not confidently match this alert to a known pattern. The engineer should inspect the affected service, recent changes, and the closest incident-memory source before acting.",
+    actions: [
+      "Identify the affected service and the first error timestamp.",
+      "Compare the error window with the latest deployment or configuration change.",
+      "Escalate with the raw log and evidence; do not change production without approval."
+    ],
+    evidence: matches.length ? matches.slice(0, 3) : evidenceLibrary.slice(0, 2)
+  };
 }
 
 function renderBriefing(result) {
@@ -75,12 +125,12 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
       await sleep(430);
       setAgentState(agent, "done", "Complete");
     }
-    activeResult = await runAnalysis(log);
+    activeResult = runAnalysis(log);
     renderBriefing(activeResult);
-    flowMessage.textContent = config.INCIDENT_API_URL ? "AWS analysis completed." : "Demo analysis completed — connect the AWS API when ready.";
+    flowMessage.textContent = "Local analysis completed using the built-in evidence library.";
   } catch (error) {
-    flowMessage.textContent = `${error.message} Showing the safe demo result instead.`;
-    activeResult = demoResult;
+    flowMessage.textContent = `${error.message} Showing the safe database example instead.`;
+    activeResult = databaseResult;
     renderBriefing(activeResult);
   } finally {
     button.disabled = false;
@@ -88,38 +138,15 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
   }
 });
 
-async function prepareSupabase() {
-  const status = document.querySelector("#supabase-status");
-  if (!config.SUPABASE_URL || !config.SUPABASE_ANON_KEY || !window.supabase) return;
-  try {
-    supabaseClient = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
-    const { data } = await supabaseClient.auth.getSession();
-    if (!data.session) await supabaseClient.auth.signInAnonymously();
-    status.innerHTML = "<i></i> Supabase connected";
-  } catch {
-    status.textContent = "Supabase unavailable";
-  }
-}
-
-document.querySelector("#save-button").addEventListener("click", async () => {
+document.querySelector("#save-button").addEventListener("click", () => {
   const message = document.querySelector("#save-message");
   if (!activeResult) return;
-  if (!supabaseClient) {
-    message.textContent = "Add your Supabase project URL and anon key in config.js first.";
-    return;
-  }
-  const { data: sessionData } = await supabaseClient.auth.getSession();
-  const userId = sessionData.session?.user?.id;
-  if (!userId) {
-    message.textContent = "Anonymous sign-in is not enabled in Supabase.";
-    return;
-  }
-  const { error } = await supabaseClient.from("incident_analyses").insert({
-    user_id: userId,
-    raw_alert: document.querySelector("#log-input").value,
-    analysis: activeResult
-  });
-  message.textContent = error ? `Could not save: ${error.message}` : "Saved to your private Supabase history.";
+  const history = JSON.parse(localStorage.getItem("nightwatch-analyses") || "[]");
+  history.unshift({ savedAt: new Date().toISOString(), log: document.querySelector("#log-input").value, analysis: activeResult });
+  localStorage.setItem("nightwatch-analyses", JSON.stringify(history.slice(0, 10)));
+  document.querySelector("#storage-status").innerHTML = `<i></i> ${Math.min(history.length, 10)} saved locally`;
+  message.textContent = "Saved in this browser only.";
 });
 
-prepareSupabase();
+const savedCount = JSON.parse(localStorage.getItem("nightwatch-analyses") || "[]").length;
+if (savedCount) document.querySelector("#storage-status").innerHTML = `<i></i> ${savedCount} saved locally`;
