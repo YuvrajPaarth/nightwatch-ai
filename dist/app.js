@@ -1,31 +1,30 @@
-const config = window.NIGHTWATCH_CONFIG || { mode: "offline" };
 let activeResult = null;
 let uploadedDocuments = [];
 
 const evidenceLibrary = [
   {
-    source: "incident-memory/march-db-pool-exhaustion.md",
+    source: "sample/incident-memory/db-pool-exhaustion.md",
     title: "Database pool exhaustion during checkout",
     keywords: ["database", "connection", "pool", "postgres", "timeout", "checkout"],
     content: "Checkout requests returned HTTP 500 while PostgreSQL had zero idle connections and a growing waiting queue.",
     detail: "The earlier incident had HTTP 500 errors, zero idle database connections, and a growing waiting queue."
   },
   {
-    source: "runbooks/database-connection-runbook.md",
+    source: "sample/runbooks/database-connection-runbook.md",
     title: "Database connection saturation runbook",
     keywords: ["database", "connection", "pool", "query", "timeout"],
     content: "Check connection count, waiting requests, and query duration before changing limits or rolling back a release.",
     detail: "Validate connection counts and slow queries before changing limits or rolling back a release."
   },
   {
-    source: "deployment-history/checkout-api-v2.4.1.json",
+    source: "sample/deployment-history/checkout-api-v2.4.1.json",
     title: "checkout-api v2.4.1",
     keywords: ["checkout", "transaction", "database", "500"],
     content: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC.",
     detail: "The release enabled order-confirmation writes inside the checkout transaction at 21:30 UTC."
   },
   {
-    source: "incident-memory/september-payment-provider-502.md",
+    source: "sample/incident-memory/payment-provider-502.md",
     title: "Payment provider 502 errors",
     keywords: ["payment", "gateway", "provider", "502", "upstream"],
     content: "The payment provider outage caused upstream 502 responses. Check provider status before enabling the documented retry path.",
@@ -36,7 +35,7 @@ const evidenceLibrary = [
 const databaseResult = {
   cause: "Database connection pool exhaustion",
   confidence: "High signal",
-  explanation: "Checkout requests began timing out while the PostgreSQL pool had zero idle connections. The error spike started 12 minutes after checkout-api v2.4.1 added synchronous order-confirmation writes.",
+  explanation: "The log shows database connection timeouts and signs of a saturated connection pool, so requests are likely waiting for a free connection.",
   actions: [
     "Confirm database connection count, waiting requests, and slow queries.",
     "Compare the failure window with the checkout-api v2.4.1 change.",
@@ -48,7 +47,7 @@ const databaseResult = {
 const paymentResult = {
   cause: "Upstream payment-provider failure",
   confidence: "Medium signal",
-  explanation: "The alert contains payment-provider or 502 indicators. The local incident memory has a similar provider-outage pattern, but the provider status must be checked before making a change.",
+  explanation: "The log contains payment-provider or HTTP 502 indicators. Check the provider status before making any change.",
   actions: [
     "Check the payment provider status page and current upstream error rate.",
     "Confirm whether the latest payment deployment changed retry or timeout settings.",
@@ -71,7 +70,7 @@ function bestExcerpt(content, terms) {
     .sort((a, b) => b.score - a.score)[0].line.slice(0, 260);
 }
 
-function searchEvidence(log) {
+function searchEvidence(log, limit = 3) {
   const logTerms = keywordsFrom(log);
   return [...evidenceLibrary, ...uploadedDocuments]
     .map((item) => {
@@ -80,7 +79,19 @@ function searchEvidence(log) {
     })
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 3);
+    .slice(0, limit);
+}
+
+const isDeployment = (item) => /deploy|release/i.test(item.source) || /deploy|release/i.test(item.title);
+
+function findDeployment(log) {
+  return searchEvidence(log, 50).find(isDeployment) || null;
+}
+
+function timeOfFirst(log, pattern, fallback) {
+  const line = log.split(/\r?\n/).find((entry) => pattern.test(entry));
+  const match = line && (line.match(/T(\d{2}:\d{2})/) || line.match(/\b(\d{2}:\d{2})/));
+  return match ? match[1] : fallback;
 }
 
 function firstTime(log) {
@@ -109,38 +120,44 @@ function scenarioOf(result) {
 function buildTimeline(result, log) {
   const alertTime = firstTime(log);
   const scenario = scenarioOf(result);
-  const historical = result.evidence[0]?.title || "closest incident-memory source";
+  const historicalItem = result.evidence.find((item) => !isDeployment(item)) || result.evidence[0];
+  const historical = historicalItem ? `${historicalItem.title} (${historicalItem.source})` : "no matching evidence source";
+  const deployment = findDeployment(log);
+  const deployTime = deployment && ((deployment.detail + " " + deployment.content).match(/\b(\d{2}:\d{2})/) || [])[1];
+  const deployStep = deployment
+    ? { time: deployTime || "time n/a", title: `Deployment record: ${deployment.title}`, detail: `${deployment.detail} (${deployment.source})` }
+    : { time: "n/a", title: "No deployment record matched", detail: "Upload deployment history to check for a release link." };
+  const matchStep = { time: "now", title: "Closest evidence found", detail: historicalItem ? `NightWatch matched ${historical} by keyword overlap.` : "No built-in or uploaded file shared keywords with this log." };
   if (scenario === "database") {
     return [
-      { time: "21:30", title: "checkout-api v2.4.1 deployed", detail: "Order-confirmation writes moved into the checkout transaction." },
-      { time: alertTime, title: "Checkout errors begin", detail: "Connection timeouts and HTTP 500 responses appear in the alert." },
-      { time: addMinutes(alertTime, 1), title: "Connection pool saturates", detail: "The alert reports zero idle connections and a waiting queue." },
-      { time: addMinutes(alertTime, 2), title: "Historical match found", detail: `NightWatch linked ${historical} as the closest evidence source.` }
+      deployStep,
+      { time: timeOfFirst(log, /error|timeout|fail|500/i, alertTime), title: "Errors begin in the log", detail: "Connection timeouts or HTTP 5xx responses first appear here." },
+      { time: timeOfFirst(log, /pool|idle|waiting|saturat/i, alertTime), title: "Pool saturation signal", detail: "The log mentions pool usage, idle or waiting connections." },
+      matchStep
     ];
   }
   if (scenario === "payment") {
     return [
-      { time: "21:30", title: "Recent service context loaded", detail: "NightWatch checks the latest local deployment record." },
-      { time: alertTime, title: "Payment provider errors begin", detail: "The alert includes upstream or HTTP 502 signals." },
-      { time: addMinutes(alertTime, 1), title: "Provider path isolated", detail: "The payment integration is identified as the likely failing boundary." },
-      { time: addMinutes(alertTime, 2), title: "Historical match found", detail: `NightWatch linked ${historical} as the closest evidence source.` }
+      deployStep,
+      { time: timeOfFirst(log, /payment|gateway|provider|502|upstream/i, alertTime), title: "Payment provider errors begin", detail: "The log includes upstream or HTTP 502 signals." },
+      matchStep
     ];
   }
   return [
-    { time: alertTime, title: "New alert received", detail: "NightWatch extracted the earliest timestamp from the supplied log." },
-    { time: addMinutes(alertTime, 1), title: "Error pattern triaged", detail: "No confident known-pattern match was found." },
-    { time: addMinutes(alertTime, 2), title: "Closest evidence reviewed", detail: `The top available source is ${historical}.` },
-    { time: addMinutes(alertTime, 3), title: "Human review requested", detail: "A human must validate the diagnosis before any production action." }
+    { time: alertTime, title: "Alert received", detail: "NightWatch used the earliest timestamp in the supplied log." },
+    { time: "n/a", title: "No known pattern matched", detail: "The log did not match the database or payment patterns." },
+    matchStep,
+    { time: "next", title: "Human review needed", detail: "A person must validate the diagnosis before any production action." }
   ];
 }
 
 function buildReasoning(result, log) {
   const errors = log.split(/\r?\n/).filter((line) => /error|timeout|500|502|failed/i.test(line)).length;
-  const deployment = result.evidence.find((item) => /deployment/i.test(item.source)) || result.evidence.find((item) => /v\d+\.\d+/i.test(item.title));
-  const historical = result.evidence.find((item) => /incident-memory|uploaded/i.test(item.source)) || result.evidence[0];
+  const deployment = findDeployment(log);
+  const historical = result.evidence.find((item) => !isDeployment(item)) || result.evidence[0];
   const match = overlapPercent(log, historical);
   const confidence = result.confidence.includes("High") ? "High confidence" : result.confidence.includes("Medium") ? "Medium confidence" : "Partial confidence";
-  const headline = match ? `${confidence}: ${errors || 1} error signal${errors === 1 ? "" : "s"}, deployment context, and a ${match}% keyword match agree.` : `${confidence}: the diagnosis is based on the available alert and evidence sources.`;
+  const headline = match ? `${confidence}: ${errors || 1} error signal${errors === 1 ? "" : "s"}${deployment ? ", a deployment record," : ""} and a ${match}% keyword match point the same way.` : `${confidence}: the diagnosis is based on the available alert and evidence sources.`;
   return {
     headline,
     items: [
@@ -163,11 +180,13 @@ function runAnalysis(log) {
   const text = log.toLowerCase();
   const matches = searchEvidence(log);
 
+  const deployment = findDeployment(log);
+  const deployNote = deployment ? ` Deployment context: ${deployment.title}, ${deployment.detail}` : " No deployment record matched, so a release link is unconfirmed.";
   if (/(database|postgres|connection|pool)/.test(text)) {
-    return { ...databaseResult, evidence: matches.length ? matches.slice(0, 3) : databaseResult.evidence };
+    return { ...databaseResult, explanation: databaseResult.explanation + deployNote, evidence: matches.length ? matches : databaseResult.evidence };
   }
   if (/(payment|gateway|provider|502|upstream)/.test(text)) {
-    return { ...paymentResult, evidence: matches.length ? matches.slice(0, 3) : paymentResult.evidence };
+    return { ...paymentResult, explanation: paymentResult.explanation + deployNote, evidence: matches.length ? matches : paymentResult.evidence };
   }
   return {
     cause: "New error pattern — manual investigation needed",
@@ -178,7 +197,7 @@ function runAnalysis(log) {
       "Compare the error window with the latest deployment or configuration change.",
       "Escalate with the raw log and evidence; do not change production without approval."
     ],
-    evidence: matches.length ? matches.slice(0, 3) : evidenceLibrary.slice(0, 2)
+    evidence: matches
   };
 }
 
@@ -210,7 +229,7 @@ async function addUploadedFiles(fileList) {
     };
   }));
   uploadedDocuments = [...documents, ...uploadedDocuments].slice(0, 12);
-  const logFile = documents.find((document) => /\.(log|txt)$/i.test(document.fileName) || /error|exception|traceback/i.test(document.content));
+  const logFile = documents.find((document) => /\.log$/i.test(document.fileName) || /^\S*\d{4}-\d{2}-\d{2}.*\b(ERROR|WARN|FATAL)\b/m.test(document.content));
   if (logFile) document.querySelector("#log-input").value = logFile.content.slice(0, 12000);
   renderUploadedFiles();
   if (ignored) document.querySelector("#flow-message").textContent = "Only text, log, markdown, JSON, and CSV files up to 1 MB were loaded.";
@@ -223,7 +242,7 @@ function renderBriefing(result) {
   document.querySelector("#cause-copy").textContent = result.explanation;
   document.querySelector("#confidence-label").textContent = result.confidence || "Evidence-backed";
   document.querySelector("#actions-list").innerHTML = result.actions.map((action) => `<li>${action}</li>`).join("");
-  document.querySelector("#evidence-list").innerHTML = result.evidence.map((item) => `
+  document.querySelector("#evidence-list").innerHTML = !result.evidence.length ? `<article class="evidence-card"><h3>No matching evidence</h3><p>No built-in or uploaded file shared keywords with this log. Upload incident reports, runbooks or deployment history to improve the match.</p></article>` : result.evidence.map((item) => `
     <article class="evidence-card">
       <p class="evidence-meta">${escapeHtml(item.source)}</p>
       <h3>${escapeHtml(item.title)}</h3>
@@ -249,7 +268,7 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
 
   for (const agent of ["triage", "memory", "cause", "commander"]) setAgentState(agent, "", "Waiting");
   const flow = [
-    ["triage", "Reading checkout errors"],
+    ["triage", "Reading the alert"],
     ["memory", "Searching incidents and runbooks"],
     ["cause", "Checking deployment correlation"],
     ["commander", "Writing human briefing"]
@@ -263,9 +282,9 @@ document.querySelector("#analyze-button").addEventListener("click", async () => 
     }
     activeResult = runAnalysis(log);
     renderBriefing(activeResult);
-    flowMessage.textContent = "Local analysis completed using the built-in evidence library.";
+    flowMessage.textContent = "Local analysis complete. Based on the log, built-in sample evidence and your uploaded files.";
   } catch (error) {
-    flowMessage.textContent = `${error.message} Showing the safe database example instead.`;
+    flowMessage.textContent = `${error.message} Showing the sample database example instead.`;
     activeResult = databaseResult;
     renderBriefing(activeResult);
   } finally {

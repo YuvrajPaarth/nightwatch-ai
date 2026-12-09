@@ -1,30 +1,36 @@
-# NightWatch AI Web Dashboard
+# NightWatch AI
 
-NightWatch is a self-contained incident-investigation demo. It runs entirely in the browser—there is no Streamlit server, cloud account, API key, or database to configure.
+NightWatch is a local-first incident-triage prototype. It runs entirely in the browser. There is no backend, database, cloud account, API key or external AI model. Uploaded files are read in browser memory and are never sent anywhere.
 
 ## What it does
 
-1. Accepts a pasted error log.
-2. Accepts drag-and-drop text, log, Markdown, JSON, and CSV evidence files (up to 1 MB each).
-3. Detects common database-connection and payment-provider incident patterns.
-4. Searches both uploaded files and a built-in evidence library of incident reports, runbooks, and deployment context.
-5. Turns the evidence into an incident timeline and an explainable confidence breakdown.
-6. Generates a shareable incident report, including a short Slack/WhatsApp update.
-7. Saves completed analyses only in the visitor's browser using `localStorage`.
+1. Takes a pasted error log, or a `.log` / `.txt` upload.
+2. Takes optional evidence files: old incidents, runbooks and deployment history (`.txt`, `.md`, `.json`, `.csv`, up to 1 MB each).
+3. Detects database connection/pool-exhaustion and payment-provider/502 patterns, with a generic fallback.
+4. Searches the uploaded files and four built-in sample sources by keyword overlap, and shows the matching excerpt with its file name.
+5. Builds a timeline from timestamps in the log and from deployment evidence. If no deployment record matches, the timeline says so.
+6. Shows a keyword-overlap score. It is a signal, not proof.
+7. Generates an incident report and a short Slack/WhatsApp update.
+8. Saves analyses in the browser's `localStorage` only.
+
+NightWatch never changes infrastructure. Every next step needs human approval.
+
+## Sample data
+
+Sources under `sample/...` are built-in demo data, not real incidents. The default log and the "Demo deployment" card are also samples.
 
 ## Run locally
 
-Serve `dist/` with any static web server, then open the displayed local URL.
-
 ```bash
-cd nightwatch-web
 python3 -m http.server 4173 --directory dist
 ```
 
-## Honest demo description
+Then open http://localhost:4173.
 
-Use this in the presentation:
+## Deploy
 
-> “NightWatch turns a raw incident alert into a structured investigation. It matches the error against a curated incident-memory library, compares recent deployments, and gives the on-call engineer evidence-backed next steps. This hackathon build runs locally in the browser so the demo remains reliable.”
+`dist/` is a static site with no build step. Any static host works (GitHub Pages, Netlify, Cloudflare Pages, Vercel).
 
-Do not claim that a cloud service or external data source is connected unless it is actually configured and tested.
+## Not implemented
+
+No AWS, S3, Bedrock, live log ingestion or external model. Do not claim any of these unless they are built and tested.
