@@ -1,0 +1,14 @@
+{
+  "name": "nightwatch-ai",
+  "version": "1.0.0",
+  "description": "Explainable incident command center. Browser-only, optional Gemini AI.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 -m http.server 4173 --directory dist",
+    "test": "node tests/e2e.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  }
+}

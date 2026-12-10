@@ -83,3 +83,5 @@ footer { text-align: center; padding: 28px; border-top: 1px solid var(--line); c
 .watch-row .secondary-button { margin-top: 0; }
 .watch-row button:disabled { opacity: .45; cursor: not-allowed; }
 #live-log { background: #0a1626; border: 1px solid #2a4260; color: #b9cde6; font: .72rem/1.55 "DM Mono", ui-monospace, Menlo, Consolas, monospace; margin: 10px 0 0; max-height: 220px; overflow: auto; padding: 12px; white-space: pre-wrap; }
+
+[hidden] { display: none !important; }
