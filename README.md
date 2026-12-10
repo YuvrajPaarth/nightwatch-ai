@@ -1,68 +1,116 @@
 # NightWatch AI
 
-NightWatch is a local-first incident-triage prototype. It runs in the browser with no backend, database or cloud account. By default nothing leaves your browser. Uploaded files are read in browser memory only.
+**Explainable incident command center.** Paste an error log, add your own runbooks and past incidents, and get a likely cause, a timeline, cited evidence and a shareable report. A human approves every action.
 
-Optional: you can turn on Google Gemini assistance with your own API key (see below). Only then are the log and short evidence excerpts sent to Google.
+**Live demo:** https://yuvrajpaarth.github.io/nightwatch-ai/
+
+![Watch mode raising an alert during a simulated incident](docs/screenshots/02-watch-mode-alert.png)
+
+NightWatch is a local-first prototype. It is a static web page: no backend, no database, no cloud account. By default nothing leaves your browser. Gemini AI is optional and uses your own API key.
+
+## Try it in 30 seconds
+
+1. Open the [live demo](https://yuvrajpaarth.github.io/nightwatch-ai/).
+2. Click **Simulate live incident**. The page plays scripted demo log lines (clearly labelled as simulated, not real production data).
+3. When errors start, a red alert appears and four agents investigate on their own.
+4. Scroll down for the timeline, cited evidence and next steps, then click **Generate incident report**.
+
+To test your own data, paste a log or upload files. Sample files are in [`sample-files/`](sample-files/).
 
 ## What it does
 
-1. Takes a pasted error log, or a `.log` / `.txt` upload.
-2. Takes optional evidence files: old incidents, runbooks and deployment history (`.txt`, `.md`, `.json`, `.csv`, up to 1 MB each).
-3. Parses any pasted log into facts: error and warning counts, grouped repeated errors, affected services, error window, HTTP 5xx count and a severity guess (a rule of thumb from log volume, not from real customer impact).
-3a. Has rules for database/pool-exhaustion and payment-provider/502 patterns. Any other log shows the parsed facts and says no known pattern matched.
-4. Searches the uploaded files and four built-in sample sources by keyword overlap, and shows the matching excerpt with its file name.
-5. Builds a timeline from the log's own timestamps and from deployment evidence. If no deployment record matches, the timeline says so.
-6. Shows a keyword-overlap score. It is a signal, not proof.
-7. Generates an incident report and a short Slack/WhatsApp update.
-8. Saves analyses in the browser's `localStorage` only.
+| Step | What happens |
+|---|---|
+| **Parse** | Turns any log into facts: error and warning counts, grouped repeated errors, affected services, the error time window, HTTP 5xx count and a severity guess. No AI involved. |
+| **Four agents** | **Triage** (service, symptom, severity), **Memory Search** (relevant past incidents and runbooks, with reasons), **Root-Cause** (likely cause, confidence and why), **Incident Commander** (impact, risk-labelled actions, Slack/WhatsApp update). Each agent's output feeds the next. |
+| **Explain** | Shows the facts, a timeline built from the log's own timestamps, cited evidence with the matching text, and a confidence reason. |
+| **Report** | Generates an incident report and a short update you can copy or open in WhatsApp. The report states which steps used AI. |
+| **Watch mode** | Polls a log URL every 10, 30 or 60 seconds, or plays a simulated incident. 3 or more new error lines across two consecutive checks starts an investigation automatically. |
 
-NightWatch never changes infrastructure. Every next step needs human approval.
+## Screenshots
 
-## Optional Gemini AI (bring your own key)
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/01-dashboard.png) **Dashboard** | ![Four agents](docs/screenshots/03-four-agents.png) **Four agents, each with its own output and source** |
+| ![Timeline](docs/screenshots/04-timeline.png) **Timeline from the log's timestamps** | ![Briefing and evidence](docs/screenshots/05-briefing-evidence.png) **Briefing, log facts and cited evidence** |
 
-1. Create a key at https://aistudio.google.com.
-2. Paste it in the "AI assistance" box and click Connect. The app asks Google which Gemini models the key can use.
-3. Tick the consent box. On the next analysis, NightWatch sends the parsed log facts, the log (first 4,000 characters) and the matched evidence excerpts to Google and shows the reply as "AI-assisted summary".
-4. When no local rule matches, the AI's suggested cause and checks replace the generic briefing and are labelled "AI-assisted · unverified".
+![Incident report](docs/screenshots/06-incident-report.png)
 
-The key is kept in `sessionStorage` for the tab and sent only to `generativelanguage.googleapis.com`. It is never in the source code, and no key is built into the hosted site. The AI summary can be wrong, so verify it. The local analysis still runs and works without a key. If the AI call fails, the local result is unaffected.
+## How it works
 
-Status: the Gemini request flow and the four-agent pipeline were tested in Chrome against a mock server. Test with a real key before presenting it as working.
+```mermaid
+flowchart LR
+    A[Pasted log or upload] --> P[Log parser<br/>facts, groups, window, severity guess]
+    E[Evidence files<br/>runbooks, incidents, deployments] --> S[Evidence search]
+    W[Watch mode<br/>URL poll or simulation] -->|error spike| P
+    P --> T[1 Triage]
+    S --> M[2 Memory Search]
+    T --> M --> R[3 Root-Cause] --> C[4 Incident Commander]
+    C --> O[Briefing, timeline, evidence, report]
+    G[(Gemini API<br/>optional, your key)] -.-> T
+    G -.-> M
+    G -.-> R
+    G -.-> C
+```
 
-## The four agents
+- **Local mode (default):** all four agents run as rules in the browser. Rules cover database/pool exhaustion and payment-provider failures. Any other log shows the parsed facts and says no known pattern matched.
+- **AI mode (optional):** each agent becomes a separate Gemini call that must return JSON. The reply is validated, and the Memory agent can only cite files that were actually found. If a reply is malformed, or Gemini fails (for example a quota error), that agent falls back to local rules and the remaining Gemini calls for that run are skipped.
+- **Transparency:** each agent card shows its source ("Gemini · model" or "local rules"), and the report includes a "How this analysis was produced" section.
 
-Each investigation runs four steps in order, and each step's output is shown on its card with its source:
+## Privacy and safety
 
-1. **Triage**: affected service, symptom and a severity, from the parsed log facts.
-2. **Memory Search**: ranks the evidence candidates (your uploads first, then built-in samples) and says why each is relevant. It can only pick files that were actually found.
-3. **Root-Cause**: cause, confidence and why, using the triage result, the chosen evidence and any deployment record.
-4. **Incident Commander**: impact, suggested actions with a risk level, and a short Slack/WhatsApp update.
-
-Without a Gemini key, or with AI off, every step runs as local rules in the browser. With AI on, each step is a separate Gemini call whose JSON reply is checked before use. If a reply is malformed, or Gemini fails (for example quota), that step falls back to local rules and stops further Gemini calls for that run. The "How this analysis was produced" card and the report both state which steps used Gemini. All actions are suggestions; nothing is executed.
-
-## Watch mode
-
-- **Watch URL**: reads a log URL every 10/30/60 seconds. The first read is only a baseline. The host must allow browser (CORS) access, and an https page cannot read http URLs.
-- **Simulate live incident**: plays scripted demo lines (healthy traffic, then a checkout database incident). It is labelled "SIMULATED STREAM" on screen and in the report. It is not real production data.
-- **Spike rule**: 3 or more new error lines across two consecutive checks starts an investigation automatically and shows an alert banner. A check with no errors re-arms it.
-- Watch mode only analyzes. It does not change infrastructure, and it cannot reach private logs without a backend.
-
-## Sample data
-
-Sources under `sample/...` are built-in demo data, not real incidents. The default log and the "Demo deployment" card are also samples.
+- Files and logs are read in browser memory. In local mode nothing is sent anywhere.
+- With AI on, the parsed facts, a log excerpt (up to 4,000 characters) and evidence excerpts go to Google's Gemini API, only after you tick the consent box.
+- Your API key is kept in the tab's `sessionStorage` and sent only to `generativelanguage.googleapis.com`. It is never in the source code. Do not commit a key.
+- Logs, files and model output are treated as untrusted data and escaped before display. Prompts tell the model to ignore instructions found inside them.
+- NightWatch has no way to run commands or change infrastructure. Every action is a text suggestion that a human must approve. Severity is a rule of thumb from log volume, not a measure of customer impact.
 
 ## Run locally
 
+No build step.
+
 ```bash
+git clone https://github.com/YuvrajPaarth/nightwatch-ai.git
+cd nightwatch-ai
 python3 -m http.server 4173 --directory dist
 ```
 
-Then open http://localhost:4173.
+Open http://localhost:4173.
 
-## Deploy
+### Use Gemini (optional)
 
-`dist/` is a static site with no build step. Any static host works (GitHub Pages, Netlify, Cloudflare Pages, Vercel).
+1. Create a key at https://aistudio.google.com.
+2. Paste it into "AI assistance", click **Connect**, tick the consent box, and run an analysis.
 
-## Not implemented
+## Project structure
 
-No AWS, S3, Bedrock or live log ingestion. The only external service is the optional, user-keyed Gemini call. Do not claim anything else unless it is built and tested.
+```
+dist/                 the whole app (index.html, app.js, styles.css)
+sample-files/         example log, past incident and deployment file for testing
+docs/screenshots/     images used in this README
+```
+
+The live site is served by GitHub Pages from the `gh-pages` branch, which contains the contents of `dist/`. To redeploy after a change:
+
+```bash
+git subtree split --prefix dist -b gh-new
+git push -f origin gh-new:gh-pages
+git branch -D gh-new
+```
+
+## Status and limitations
+
+- **Tested:** headless Chrome (Playwright) against sample logs, uploaded evidence, a mock Gemini server (including a quota failure and malformed replies), the simulated incident and a mocked growing log URL. No automated test suite is included in this repo.
+- **Not yet tested with a real Gemini key.** The request flow follows Google's documented REST API, but check it with your own key before relying on it.
+- **No live ingestion.** A browser cannot read private logs by itself. Watch mode works only with a URL that allows browser (CORS) access, or the simulation.
+- **Not a benchmark.** Accuracy of the suggested causes has not been measured.
+- Supported uploads: `.txt`, `.log`, `.md`, `.json`, `.csv`, up to 1 MB each. No PDF, Word or images.
+- The built-in evidence under `sample/` and the "Demo deployment" card are demo data, not real incidents.
+- No AWS, S3, Bedrock or other cloud service is used.
+
+## Roadmap
+
+- A small backend to ingest logs from CloudWatch, Datadog or Loki.
+- Incident history and grouping of similar incidents.
+- Approve/reject checklist for suggested actions.
+- A real test set of logs to measure accuracy.
