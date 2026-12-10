@@ -1,5 +1,7 @@
 # NightWatch AI
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-brightgreen)](https://yuvrajpaarth.github.io/nightwatch-ai/)
+
 **Explainable incident command center.** Paste an error log, add your own runbooks and past incidents, and get a likely cause, a timeline, cited evidence and a shareable report. A human approves every action.
 
 **Live demo:** https://yuvrajpaarth.github.io/nightwatch-ai/
@@ -86,8 +88,10 @@ Open http://localhost:4173.
 
 ```
 dist/                 the whole app (index.html, app.js, styles.css)
+tests/e2e.js          end-to-end tests (Playwright, mock Gemini server)
 sample-files/         example log, past incident and deployment file for testing
 docs/screenshots/     images used in this README
+LICENSE               MIT
 ```
 
 The live site is served by GitHub Pages from the `gh-pages` branch, which contains the contents of `dist/`. To redeploy after a change:
@@ -100,13 +104,28 @@ git branch -D gh-new
 
 ## Status and limitations
 
-- **Tested:** headless Chrome (Playwright) against sample logs, uploaded evidence, a mock Gemini server (including a quota failure and malformed replies), the simulated incident and a mocked growing log URL. No automated test suite is included in this repo.
+- **Tested:** `npm test` runs 35 end-to-end checks in headless Chrome: log parsing, uploaded evidence, the four agents against a mock Gemini server (including a quota failure and invalid or duplicate replies), the simulated incident, a mocked growing log URL and a bad URL. They pass, but they cover behavior, not the accuracy of suggested causes.
 - **Not yet tested with a real Gemini key.** The request flow follows Google's documented REST API, but check it with your own key before relying on it.
 - **No live ingestion.** A browser cannot read private logs by itself. Watch mode works only with a URL that allows browser (CORS) access, or the simulation.
 - **Not a benchmark.** Accuracy of the suggested causes has not been measured.
 - Supported uploads: `.txt`, `.log`, `.md`, `.json`, `.csv`, up to 1 MB each. No PDF, Word or images.
 - The built-in evidence under `sample/` and the "Demo deployment" card are demo data, not real incidents.
 - No AWS, S3, Bedrock or other cloud service is used.
+
+## Run the tests
+
+Needs Node.js and Google Chrome. No API key or internet connection is required, because Gemini is mocked.
+
+```bash
+npm install
+npm test
+```
+
+Set `CHROME_PATH` if Chrome is not found automatically. The run takes about 45 seconds.
+
+## License
+
+[MIT](LICENSE) © 2026 Yuvraj Paarth
 
 ## Roadmap
 
